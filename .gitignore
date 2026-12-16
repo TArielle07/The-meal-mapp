@@ -1,0 +1,18 @@
+# Dépendances (on les réinstalle avec npm install) 
+node_modules/
+
+# Secrets  
+.env : JAMAIS dans Git (exigence du projet)
+
+# Fichiers téléversés par les utilisateurs (on garde seulement le dossier) 
+api/uploads/* 
+!api/uploads/.gitkeep 
+
+# Build du client 
+client/dist/ 
+
+# Système / éditeur 
+.DS_Store 
+Thumbs.db 
+.vscode/ 
+.idea/
