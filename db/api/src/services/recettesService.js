@@ -139,3 +139,103 @@ export async function obtenirRecette(recetteId, utilisateurId) {
   }
   return recette;
 }
+
+// ---------- Création : nouvelle recette OU nouvelle version ----------
+// Nouvelle version : corps = { parent_id } → copie de la recette, privée, à modifier ensuite
+// Nouvelle recette : corps = { plat_id, titre, description, instructions, portions,
+//                              temps_minutes, visibilite, ingredients: [] }
+export async function creerRecette(utilisateurId, corps) {
+  exigerObjet(corps);
+  let donnees;
+  let parentId = null;
+
+  if (corps.parent_id !== undefined) {
+    const erreurs = {};
+    parentId = entier(erreurs, 'parent_id', corps.parent_id);
+    lancerSiErreurs(erreurs);
+    const parent = await chargerRecetteVisible(parentId, utilisateurId);
+    const [ingr] = await pool.execute(
+      'SELECT texte FROM recette_ingredients WHERE recette_id = ? ORDER BY id', [parentId]);
+    donnees = {
+      plat_id: parent.plat_id,
+      titre: `Ma version : ${parent.titre}`.slice(0, 150),
+      description: parent.description,
+      instructions: parent.instructions,
+      portions: parent.portions,
+      temps_minutes: parent.temps_minutes,
+      visibilite: 'privee',            // privée tant que l'auteur ne décide pas de la publier
+      ingredients: ingr.map((i) => i.texte)
+    };
+  } else {
+    donnees = validerRecette(corps, { avecPlat: true });
+    const [plats] = await pool.execute('SELECT id FROM plats WHERE id = ?', [donnees.plat_id]);
+    if (plats.length === 0) {
+      throw new ErreurHttp(422, 'Certaines données sont invalides.', { plat_id: 'Ce plat n’existe pas.' });
+    }
+  }
+
+  // Transaction : la recette ET ses ingrédients sont enregistrés ensemble, ou rien du tout
+  const connexion = await pool.getConnection();
+  try {
+    await connexion.beginTransaction();
+    const [res] = await connexion.execute(
+      `INSERT INTO recettes (plat_id, auteur_id, parent_id, titre, description, instructions, portions, temps_minutes, visibilite)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [donnees.plat_id, utilisateurId, parentId, donnees.titre, donnees.description,
+        donnees.instructions, donnees.portions, donnees.temps_minutes, donnees.visibilite]);
+    for (const t of donnees.ingredients) {
+      await connexion.execute('INSERT INTO recette_ingredients (recette_id, texte) VALUES (?, ?)', [res.insertId, t]);
+    }
+    await connexion.commit();
+    return obtenirRecette(res.insertId, utilisateurId);
+  } catch (err) {
+    await connexion.rollback();
+    throw err;
+  } finally {
+    connexion.release();
+  }
+}
+
+// ---------- Modification et suppression (AUTEUR seulement) ----------
+export async function modifierRecette(recetteId, utilisateurId, corps) {
+  const donnees = validerRecette(corps, { avecPlat: false });   // 422 d'abord (ordre du prof)
+  await chargerRecetteAuteur(recetteId, utilisateurId);          // puis 404, puis 403
+
+  const connexion = await pool.getConnection();
+  try {
+    await connexion.beginTransaction();
+    await connexion.execute(
+      `UPDATE recettes SET titre = ?, description = ?, instructions = ?, portions = ?,
+              temps_minutes = ?, visibilite = ? WHERE id = ?`,
+      [donnees.titre, donnees.description, donnees.instructions, donnees.portions,
+        donnees.temps_minutes, donnees.visibilite, recetteId]);
+    // Les ingrédients sont remplacés en entier (PUT = remplacer)
+    await connexion.execute('DELETE FROM recette_ingredients WHERE recette_id = ?', [recetteId]);
+    for (const t of donnees.ingredients) {
+      await connexion.execute('INSERT INTO recette_ingredients (recette_id, texte) VALUES (?, ?)', [recetteId, t]);
+    }
+    await connexion.commit();
+  } catch (err) {
+    await connexion.rollback();
+    throw err;
+  } finally {
+    connexion.release();
+  }
+  return obtenirRecette(recetteId, utilisateurId);
+}
+
+export async function supprimerRecette(recetteId, utilisateurId) {
+  await chargerRecetteAuteur(recetteId, utilisateurId);
+  const [medias] = await pool.execute('SELECT fichier FROM recette_medias WHERE recette_id = ?', [recetteId]);
+  await pool.execute('DELETE FROM recettes WHERE id = ?', [recetteId]);   // CASCADE : ingrédients, médias, likes…
+  for (const m of medias) await supprimerFichier(m.fichier);
+}
+
+// Supprime un fichier téléversé du dossier uploads (sans erreur s'il est déjà absent)
+async function supprimerFichier(nom) {
+  try {
+    await fs.unlink(path.join(DOSSIER_UPLOADS, nom));
+  } catch {
+    // déjà absent : rien à faire
+  }
+}
