@@ -2,7 +2,7 @@
 node_modules/
 
 # Secrets  
-.env : JAMAIS dans Git (exigence du projet)
+.env 
 
 # Fichiers téléversés par les utilisateurs (on garde seulement le dossier) 
 api/uploads/* 
@@ -14,6 +14,6 @@ client/dist/
 # Système / éditeur 
 .DS_Store 
 Thumbs.db 
+desktop.ini
 .vscode/ 
 .idea/
-desktop.ini
