@@ -1,0 +1,90 @@
+/* Styles globaux de The Meal Mapp — direction « luxe » : couleurs pleines, serif élégant, angles nets */
+:root {
+  --prune: #2f1020;        /* en-tête, accueil, pied de page */
+  --prune-2: #4a1d33;      /* vignettes, survols */
+  --creme: #f3eadc;        /* texte sur fond foncé */
+  --or: #b08d57;           /* filets et détails (laiton) */
+  --encre: #2f1020;        /* texte sur fond clair */
+  --fond: #e9e0d2;         /* beige */
+  --carte: #f6efe6;        /* ivoire */
+  --ligne: #d6c7b3;
+  --gris: #6d5a5f;
+  --vert: #4a4f1c;         /* principal : olive foncé (boutons, liens) */
+  --vert-clair: #dedcc0;
+  --orange: #894643;       /* avertissement : chair de figue */
+  --orange-clair: #f1dcd3;
+  --rouge: #7f180d;        /* erreur */
+  --rouge-clair: #f4dbd5;
+  --rayon: 2px;
+  --serif: 'Cormorant Garamond', Georgia, serif;
+  --sans: 'Jost', system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--encre);
+  font: 16px/1.6 var(--sans);
+}
+
+a { color: var(--vert); text-underline-offset: 3px; }
+
+h1, h2, h3 { font-family: var(--serif); font-weight: 600; line-height: 1.1; margin: 0 0 12px; letter-spacing: .01em; }
+h1 { font-size: clamp(34px, 5vw, 52px); }
+h2 { font-size: 30px; }
+h3 { font-size: 22px; }
+
+.page { max-width: 1120px; margin: 0 auto; padding: 40px 20px 72px; }
+.sous-titre { color: var(--gris); margin-top: -4px; }
+
+/* Petit sur-titre en capitales espacées, typique des sites haut de gamme */
+.surtitre { font: 500 12px var(--sans); letter-spacing: .22em; text-transform: uppercase; color: var(--or); margin: 0 0 10px; }
+
+/* Boutons : pleins, angles nets, capitales espacées */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 46px; padding: 0 24px; border-radius: var(--rayon);
+  border: 1px solid var(--vert); background: var(--vert); color: var(--creme);
+  font: 500 13px var(--sans); letter-spacing: .14em; text-transform: uppercase;
+  cursor: pointer; text-decoration: none; transition: background .2s, color .2s;
+}
+.btn:hover { background: #3a3e15; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.secondaire { background: transparent; color: var(--vert); }
+.btn.secondaire:hover { background: var(--vert); color: var(--creme); }
+.btn.danger { background: transparent; color: var(--rouge); border-color: var(--rouge); }
+.btn.danger:hover { background: var(--rouge); color: var(--creme); }
+.btn.petit { min-height: 34px; padding: 0 14px; font-size: 11px; }
+
+/* Formulaires */
+label, legend { display: block; font: 500 12px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--gris); margin-bottom: 6px; }
+input, select, textarea {
+  width: 100%; padding: 11px 12px; border: 1px solid var(--ligne); border-radius: var(--rayon);
+  font: 16px var(--sans); background: var(--carte); color: var(--encre);
+}
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--vert); }
+textarea { min-height: 120px; resize: vertical; }
+input:focus, select:focus, textarea:focus, .btn:focus-visible { outline: 2px solid var(--or); outline-offset: 1px; }
+.champ { margin-bottom: 16px; }
+.erreur-champ { color: var(--rouge); font-size: 14px; margin-top: 4px; }
+
+/* Cartes et grilles */
+.carte { background: var(--carte); border: 1px solid var(--ligne); border-radius: var(--rayon); padding: 22px; }
+.grille { display: grid; gap: 20px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.vide { color: var(--gris); font-style: italic; }
+.etiquette { display: inline-block; width: fit-content; padding: 3px 9px; border-radius: var(--rayon); background: var(--prune); color: var(--creme);
+  font: 500 10.5px var(--sans); letter-spacing: .16em; text-transform: uppercase; text-decoration: none; }
+.etiquette.privee { background: transparent; color: var(--prune); box-shadow: inset 0 0 0 1px var(--prune); }
+
+/* Tableaux */
+table { width: 100%; border-collapse: collapse; }
+th { font: 500 11px var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--gris); }
+th, td { text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--ligne); }
+td.nombre, th.nombre { text-align: right; white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .page { padding-top: 24px; }
+  th, td { padding: 8px 4px; font-size: 14px; }
+}
