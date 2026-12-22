@@ -1,0 +1,104 @@
+//Partie A : Regles d'affaires des listes d'epiceries
+//génération de la liste, totaux, budget, finalisation, dépenses
+
+import pool from '../db.js';
+import ErreurHttp from '../utils/ErreurHttp.js';
+import {
+exigerObjet, entier, nombre, booleen, date, choix, lancerSiErreurs
+} from '../utils/validation.js';
+
+//Outil de calcul
+//On arrondi les qtes
+const arrondi2 = (n) => Math.round(n * 100) / 100;
+export function arrondirQuantite(quantite, unite){
+if (unite === 'kg' || unite === 'L') return Math.ceil(quantite * 10 - 1e-9) / 10;
+return Math.ceil(quantite - 1e-9);
+}
+
+export function lundiDeLaSemaine(aaaammjj){
+    const [a, m, j] = aaaammjj.split('-').map(Number);
+    const d = new Date(Date.UTC(a, m - 1, j));
+    const jour = d.getUTCDay(); 
+    d.setUTCDate(d.getUTCDate() - ((jour + 6) % 7));
+    return d.toISOString().slice(0, 10);
+}
+
+//Les totaux d'une liste
+export function calculerTotaux(articles, budget){
+    let totalComplet = 0;
+    let economieMaison = 0;
+    for (const a of articles){
+        const sousTotal = a.quantite * a.prix_unitaire;
+        totalComplet += sousTotal;
+        if (a.deja_maison) economieMaison += sousTotal;
+    }
+    const totalAPayer = totalComplet - economieMaison;
+    return{
+        total_complet: arrondi2(totalComplet),
+        economie_maison: arrondi2(economieMaison),
+        total_a_payer: arrondi2(totalAPayer),
+        budget,
+        reste: arrondi2(budget - totalAPayer),
+        depasse: totalAPayer > budget + 0.001
+    };
+}
+
+//404 si la liste n'existe pas, 403 si elle appartient à quelqu'un d'autre
+async function chargerListeProprietaire(listeId, utilisateurId){
+    const [lignes] = await pool.execute('SELECT * FROM listes WHERE id = ?', [listeId]);
+    if (lignes.length === 0) throw new ErreurHttp(404, 'Liste introuvable');
+    const liste = lignes[0];
+    if (liste.utilisateur_id !== utilisateurId){
+        throw new ErreurHttp(403, "Cette liste appartient à un autre utilisateur");
+    }
+    return liste;
+    }
+    // 409 une liste finalisée ne peut plus changer
+    function exigerBrouillon(liste){
+    if (liste.statut === 'finale'){
+    throw new ErreurHttp(409, 'Cette liste est finalisée : elle ne peut plus être modifiée');
+    }
+}
+
+//Lecture
+export async function obtenirListe(listeId, utilisateurId){
+    const liste = await chargerListeProprietaire(listeId, utilisateurId);
+    const [plats] = await pool.execute(
+        `SELECT p.id, p.nom FROM liste_plats lp JOIN plats p ON p.id = lp.plat_id
+        WHERE lp.liste_id = ? ORDER BY p.nom`, [listeId]);
+    const [articles] = await pool.execute(
+        `SELECT a.id, a.ingredient_id, i.nom, i.unite, i.rayon, a.quantite, a.prix_unitaire,
+                a.deja_maison, a.ajoute_par_utilisateur
+        FROM liste_articles a JOIN ingredients i ON i.id = a.ingredient_id
+        WHERE a.liste_id = ? ORDER BY i.rayon, i.nom`, [listeId]);
+    for (const a of articles){
+        a.deja_maison = a.deja_maison === 1; 
+        a.ajoute_par_utilisateur = a.ajoute_par_utilisateur === 1;
+        a.sous_total = arrondi2(a.quantite * a.prix_unitaire);
+    }
+    return{
+        id: liste.id,
+        semaine_debut: liste.semaine_debut,
+        budget: liste.budget,
+        nb_personnes: liste.nb_personnes,
+        statut: liste.statut,
+        total_final: liste.total_final,
+        plats,
+        articles,
+        totaux: calculerTotaux(articles, liste.budget)
+    };
+}
+
+export async function listerListes(utilisateurId){
+    const [listes] = await pool.execute(
+        `SELECT l.id, l.semaine_debut, l.budget, l.nb_personnes, l.statut,
+                COALESCE(l.total_final,
+                    (SELECT ROUND(SUM(a.quantite * a.prix_unitaire), 2) FROM liste_articles a
+                    WHERE a.liste_id = l.id AND a.deja_maison = FALSE)) AS total,
+                (SELECT COUNT(*) FROM liste_plats lp WHERE lp.liste_id = l.id) AS nb_plats
+        FROM listes l WHERE l.utilisateur_id = ?
+    ORDER BY l.semaine_debut DESC, l.id DESC`, [utilisateurId]);
+    for (const l of listes) l.total = l.total ?? 0;
+    return listes;
+}
+
