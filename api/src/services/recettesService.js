@@ -60,7 +60,10 @@ function validerRecette(corps, { avecPlat }) {
     temps_minutes: entier(erreurs, 'temps_minutes', corps.temps_minutes, { min: 1, max: 1440 }),
     visibilite: choix(erreurs, 'visibilite', corps.visibilite, ['publique', 'privee'])
   };
-  if (avecPlat) donnees.plat_id = entier(erreurs, 'plat_id', corps.plat_id);
+    if (avecPlat) {
+    if (corps.plat_id === undefined || corps.plat_id === null || corps.plat_id === '') erreurs.plat_id = 'Choisissez un plat.';
+    else donnees.plat_id = entier(erreurs, 'plat_id', corps.plat_id);
+  }
 
   if (!Array.isArray(corps.ingredients) || corps.ingredients.length === 0) {
     erreurs.ingredients = 'Ajoutez au moins un ingrédient.';
