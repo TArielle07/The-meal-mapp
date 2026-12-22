@@ -2,39 +2,59 @@
 import { Router } from 'express';
 import { authentifier, authentifierOptionnel } from '../middleware/authentifier.js';
 import { idUrl } from '../utils/validation.js';
+import { methodeNonPermise } from '../utils/methodeNonPermise.js';
 import * as recettes from '../services/recettesService.js';
 
 const router = Router();
 const idRecette = (req) => idUrl(req.params.id, 'Recette introuvable.');
 
-// ---------- Lecture (publique : un visiteur peut voir les recettes publiques) ----------
+// ---------- /api/recettes ----------
+router.route('/')
+  // GET /api/recettes?plat=1&q=poulet (public : un visiteur voit les recettes publiques)
+  .get(authentifierOptionnel, async (req, res) => {
+    res.json(await recettes.listerRecettes(req.query, req.utilisateur?.id ?? null));
+  })
+  // POST /api/recettes → nouvelle recette, ou nouvelle version avec { parent_id } (protégé)
+  .post(authentifier, async (req, res) => {
+    const recette = await recettes.creerRecette(req.utilisateur.id, req.body);
+    res.status(201).location(`/api/recettes/${recette.id}`).json(recette);
+  })
+  .all(methodeNonPermise('GET, POST'));
 
-// GET /api/recettes?plat=1&q=poulet
-router.get('/', authentifierOptionnel, async (req, res) => {
-  res.json(await recettes.listerRecettes(req.query, req.utilisateur?.id ?? null));
-});
+// ---------- /api/recettes/:id ----------
+router.route('/:id')
+  // GET /api/recettes/:id (public)
+  .get(authentifierOptionnel, async (req, res) => {
+    res.json(await recettes.obtenirRecette(idRecette(req), req.utilisateur?.id ?? null));
+  })
+  // PUT /api/recettes/:id (auteur seulement → 403)
+  .put(authentifier, async (req, res) => {
+    res.json(await recettes.modifierRecette(idRecette(req), req.utilisateur.id, req.body));
+  })
+  // DELETE /api/recettes/:id (auteur seulement → 403)
+  .delete(authentifier, async (req, res) => {
+    await recettes.supprimerRecette(idRecette(req), req.utilisateur.id);
+    res.status(204).end();
+  })
+  .all(methodeNonPermise('GET, PUT, DELETE'));
 
-// GET /api/recettes/:id
-router.get('/:id', authentifierOptionnel, async (req, res) => {
-  res.json(await recettes.obtenirRecette(idRecette(req), req.utilisateur?.id ?? null));
-});
+// ---------- Likes et favoris (protégés) : PUT = ajouter, DELETE = retirer ----------
+router.route('/:id/like')
+  .put(authentifier, async (req, res) => {
+    res.json(await recettes.changerLike(idRecette(req), req.utilisateur.id, true));
+  })
+  .delete(authentifier, async (req, res) => {
+    res.json(await recettes.changerLike(idRecette(req), req.utilisateur.id, false));
+  })
+  .all(methodeNonPermise('PUT, DELETE'));
 
-// ---------- Écriture (protégée) ----------
-
-// POST /api/recettes → nouvelle recette, ou nouvelle version avec { parent_id }
-router.post('/', authentifier, async (req, res) => {
-  res.status(201).json(await recettes.creerRecette(req.utilisateur.id, req.body));
-});
-
-// PUT /api/recettes/:id (auteur seulement → 403)
-router.put('/:id', authentifier, async (req, res) => {
-  res.json(await recettes.modifierRecette(idRecette(req), req.utilisateur.id, req.body));
-});
-
-// DELETE /api/recettes/:id (auteur seulement → 403)
-router.delete('/:id', authentifier, async (req, res) => {
-  await recettes.supprimerRecette(idRecette(req), req.utilisateur.id);
-  res.status(204).end();
-});
+router.route('/:id/favori')
+  .put(authentifier, async (req, res) => {
+    res.json(await recettes.changerFavori(idRecette(req), req.utilisateur.id, true));
+  })
+  .delete(authentifier, async (req, res) => {
+    res.json(await recettes.changerFavori(idRecette(req), req.utilisateur.id, false));
+  })
+  .all(methodeNonPermise('PUT, DELETE'));
 
 export default router;
