@@ -342,3 +342,25 @@ export async function supprimerCommentaire(id, utilisateurId) {
   await chargerCommentaireAuteur(id, utilisateurId);
   await pool.execute('DELETE FROM commentaires WHERE id = ?', [id]);
 }
+
+
+// ---------- Médias (images et vidéos) ----------
+// fichier : l'objet fourni par multer (req.file). L'auteur a déjà été vérifié AVANT le téléversement.
+export async function ajouterMedia(recetteId, fichier) {
+  if (!fichier) {
+    throw new ErreurHttp(422, 'Certaines données sont invalides.', { fichier: 'Choisissez une image ou une vidéo.' });
+  }
+  const type = fichier.mimetype.startsWith('video/') ? 'video' : 'image';
+  const [res] = await pool.execute(
+    'INSERT INTO recette_medias (recette_id, type, fichier) VALUES (?, ?, ?)', [recetteId, type, fichier.filename]);
+  return { id: res.insertId, type, fichier: fichier.filename };
+}
+
+// 404 si le média n'existe pas, puis 403 si je ne suis pas l'auteur de SA recette
+export async function supprimerMedia(mediaId, utilisateurId) {
+  const [lignes] = await pool.execute('SELECT id, recette_id, fichier FROM recette_medias WHERE id = ?', [mediaId]);
+  if (lignes.length === 0) throw new ErreurHttp(404, 'Média introuvable.');
+  await chargerRecetteAuteur(lignes[0].recette_id, utilisateurId);
+  await pool.execute('DELETE FROM recette_medias WHERE id = ?', [mediaId]);
+  await supprimerFichier(lignes[0].fichier);   // la ligne en BD ET le vrai fichier
+}

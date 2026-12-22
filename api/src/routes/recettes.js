@@ -71,4 +71,14 @@ router.route('/:id/commentaires')
   .all(methodeNonPermise('GET, POST'));
 
 
+// ---------- Médias d'une recette ----------
+// POST /api/recettes/:id/medias (formulaire multipart, champ « fichier ») → 201
+// Ordre : 401 (authentifier) → 404/403 (exigerAuteur) → 422 (multer) → enregistrement
+router.route('/:id/medias')
+  .post(authentifier, exigerAuteur, televerser.single('fichier'), async (req, res) => {
+    const media = await recettes.ajouterMedia(idRecette(req), req.file);
+    res.status(201).json(media);
+  })
+  .all(methodeNonPermise('POST'));
+
 export default router;
