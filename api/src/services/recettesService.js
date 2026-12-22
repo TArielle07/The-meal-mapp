@@ -239,3 +239,106 @@ async function supprimerFichier(nom) {
     // déjà absent : rien à faire
   }
 }
+
+// ---------- Likes et favoris (PUT = ajouter, DELETE = retirer : idempotents) ----------
+export async function changerLike(recetteId, utilisateurId, aime) {
+  await chargerRecetteVisible(recetteId, utilisateurId);
+  if (aime) {
+    // INSERT IGNORE : si le like existe déjà, MySQL ne fait rien (pas d'erreur de doublon)
+    await pool.execute(
+      'INSERT IGNORE INTO recette_likes (utilisateur_id, recette_id) VALUES (?, ?)', [utilisateurId, recetteId]);
+  } else {
+    await pool.execute(
+      'DELETE FROM recette_likes WHERE utilisateur_id = ? AND recette_id = ?', [utilisateurId, recetteId]);
+  }
+  const [[{ n }]] = await pool.execute('SELECT COUNT(*) AS n FROM recette_likes WHERE recette_id = ?', [recetteId]);
+  return { aime, nb_likes: n };
+}
+
+export async function changerFavori(recetteId, utilisateurId, favori) {
+  await chargerRecetteVisible(recetteId, utilisateurId);
+  if (favori) {
+    await pool.execute(
+      'INSERT IGNORE INTO recette_favoris (utilisateur_id, recette_id) VALUES (?, ?)', [utilisateurId, recetteId]);
+  } else {
+    await pool.execute(
+      'DELETE FROM recette_favoris WHERE utilisateur_id = ? AND recette_id = ?', [utilisateurId, recetteId]);
+  }
+  return { favori };
+}
+
+// ---------- Profil ----------
+// Mes recettes et versions (publiques ET privées)
+export async function mesRecettes(utilisateurId) {
+  const [recettes] = await pool.execute(
+    `${SELECT_RECETTE} WHERE r.auteur_id = ? ORDER BY r.cree_le DESC, r.id DESC`, [utilisateurId]);
+  return recettes;
+}
+
+// Mes favoris : seulement ceux que je peux encore voir (une recette devenue privée disparaît)
+export async function mesFavoris(utilisateurId) {
+  const [recettes] = await pool.execute(
+    `${SELECT_RECETTE} JOIN recette_favoris f ON f.recette_id = r.id
+     WHERE f.utilisateur_id = ? AND ${VISIBLE} ORDER BY r.titre`, [utilisateurId, utilisateurId]);
+  return recettes;
+}
+
+// ---------- Commentaires ----------
+// Les plus récents d'abord. On ne voit les commentaires que d'une recette qu'on peut voir.
+export async function listerCommentaires(recetteId, utilisateurId) {
+  await chargerRecetteVisible(recetteId, utilisateurId);
+  const [commentaires] = await pool.execute(
+    `SELECT c.id, c.texte, c.cree_le, c.modifie_le, c.utilisateur_id, u.nom AS auteur_nom
+     FROM commentaires c JOIN utilisateurs u ON u.id = c.utilisateur_id
+     WHERE c.recette_id = ? ORDER BY c.cree_le DESC, c.id DESC`, [recetteId]);
+  return commentaires;
+}
+
+export async function ajouterCommentaire(recetteId, utilisateurId, corps) {
+  exigerObjet(corps);
+  const erreurs = {};
+  const t = texte(erreurs, 'texte', corps.texte, { min: 2, max: 1000 });
+  lancerSiErreurs(erreurs);                              // 422 d'abord
+  await chargerRecetteVisible(recetteId, utilisateurId); // puis 404
+  const [res] = await pool.execute(
+    'INSERT INTO commentaires (recette_id, utilisateur_id, texte) VALUES (?, ?, ?)', [recetteId, utilisateurId, t]);
+  return chargerCommentaire(res.insertId);
+}
+
+async function chargerCommentaire(id) {
+  const [lignes] = await pool.execute(
+    `SELECT c.id, c.recette_id, c.texte, c.cree_le, c.modifie_le, c.utilisateur_id, u.nom AS auteur_nom
+     FROM commentaires c JOIN utilisateurs u ON u.id = c.utilisateur_id WHERE c.id = ?`, [id]);
+  if (lignes.length === 0) throw new ErreurHttp(404, 'Commentaire introuvable.');
+  return lignes[0];
+}
+
+// 404 puis 403 : seul l'auteur du commentaire peut le modifier ou le supprimer
+async function chargerCommentaireAuteur(id, utilisateurId) {
+  const c = await chargerCommentaire(id);
+  // Si la recette est devenue privée et n'est pas à moi, son commentaire est « introuvable »
+  try {
+    await chargerRecetteVisible(c.recette_id, utilisateurId);
+  } catch {
+    throw new ErreurHttp(404, 'Commentaire introuvable.');
+  }
+  if (c.utilisateur_id !== utilisateurId) {
+    throw new ErreurHttp(403, 'Seul l’auteur du commentaire peut le modifier ou le supprimer.');
+  }
+  return c;
+}
+
+export async function modifierCommentaire(id, utilisateurId, corps) {
+  exigerObjet(corps);
+  const erreurs = {};
+  const t = texte(erreurs, 'texte', corps.texte, { min: 2, max: 1000 });
+  lancerSiErreurs(erreurs);
+  await chargerCommentaireAuteur(id, utilisateurId);
+  await pool.execute('UPDATE commentaires SET texte = ?, modifie_le = NOW() WHERE id = ?', [t, id]);
+  return chargerCommentaire(id);
+}
+
+export async function supprimerCommentaire(id, utilisateurId) {
+  await chargerCommentaireAuteur(id, utilisateurId);
+  await pool.execute('DELETE FROM commentaires WHERE id = ?', [id]);
+}

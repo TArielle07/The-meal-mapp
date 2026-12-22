@@ -57,4 +57,18 @@ router.route('/:id/favori')
   })
   .all(methodeNonPermise('PUT, DELETE'));
 
+  // ---------- Commentaires d'une recette ----------
+router.route('/:id/commentaires')
+  // GET /api/recettes/:id/commentaires (public)
+  .get(authentifierOptionnel, async (req, res) => {
+    res.json(await recettes.listerCommentaires(idRecette(req), req.utilisateur?.id ?? null));
+  })
+  // POST /api/recettes/:id/commentaires { texte } → 201 (protégé)
+  .post(authentifier, async (req, res) => {
+    const commentaire = await recettes.ajouterCommentaire(idRecette(req), req.utilisateur.id, req.body);
+    res.status(201).location(`/api/commentaires/${commentaire.id}`).json(commentaire);
+  })
+  .all(methodeNonPermise('GET, POST'));
+
+
 export default router;
