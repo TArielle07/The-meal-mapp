@@ -90,8 +90,7 @@ async function generer() {
         </form>
 
         <div class="filtres">
-            <button type="button" class="btn petit" :class="{ secondaire: categorie !== '' }" @click="categorie = ''">{{ t('pla
-            n.tous') }}</button>
+            <button type="button" class="btn petit" :class="{ secondaire: categorie !== '' }" @click="categorie = ''">{{ t('plan.tous') }}</button>
             <button v-for="c in categories" :key="c" type="button" class="btn petit"
                 :class="{ secondaire: categorie !== c }" @click="categorie = c">{{ c }}</button>
         </div>

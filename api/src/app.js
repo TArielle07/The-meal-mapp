@@ -21,6 +21,7 @@ app.use(express.json());
 app.use('/uploads', express.static(DOSSIER_UPLOADS));
 
 app.use('/api/auth', routesAuth);
+app.use('/api/recettes', routesRecettes);
 app.use('/api/plats', routesPlats);
 app.use('/api/ingredients', routesIngredients); 
 app.use('/api/listes', routesListes); 

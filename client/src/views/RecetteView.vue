@@ -1,9 +1,12 @@
 <script setup>
-// PARTIE B — Une recette : lire, aimer, enregistrer, créer sa version,
+// PARTIE B — Une recette : lire, aimer, enregistrer, commenter, créer sa version,
 // et (pour l'auteur) modifier ou supprimer.
 import { ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { getRecette, aimer, enregistrer, creerVersion, supprimerRecette, lireErreur } from '../api.js';
+import {
+  getRecette, getCommentaires, aimer, enregistrer, creerVersion, supprimerRecette,
+  commenter, modifierCommentaire, supprimerCommentaire, lireErreur
+} from '../api.js';
 import { session } from '../session.js';
 import MessageErreur from '../components/MessageErreur.vue';
 import { t } from '../i18n/index.js';
@@ -12,14 +15,19 @@ const props = defineProps({ id: { type: String, required: true } }); // vient de
 const router = useRouter();
 
 const recette = ref(null);
+const commentaires = ref([]);
 const erreur = ref(null);
 const chargement = ref(true);
+const nouveauCommentaire = ref('');
+const enEdition = ref(null);            // id du commentaire en cours de modification
+const texteEdition = ref('');
 
 async function charger() {
   erreur.value = null;
   chargement.value = true;
   try {
     recette.value = await getRecette(props.id);
+    commentaires.value = await getCommentaires(props.id);
   } catch (e) {
     recette.value = null;
     erreur.value = lireErreur(e);   // ex. 404 : recette inexistante ou privée
@@ -51,7 +59,6 @@ const basculerFavori = () => essayer(async () => {
   recette.value.favori = (await enregistrer(recette.value.id, !recette.value.favori)).favori;
 });
 
-// « Ajouter ma méthode » : l'API crée une copie PRIVÉE, puis on l'ouvre
 // « Ajouter ma méthode » : l'API crée une copie PRIVÉE, puis on la modifie
 const maVersion = () => essayer(async () => {
   const copie = await creerVersion(recette.value.id);
@@ -62,6 +69,29 @@ const supprimer = () => essayer(async () => {
   if (!confirm(t('recette.confirmer'))) return;
   await supprimerRecette(recette.value.id);
   router.push('/profil');
+});
+
+// ---------- Commentaires ----------
+const ajouterCommentaire = () => essayer(async () => {
+  const c = await commenter(recette.value.id, nouveauCommentaire.value);
+  commentaires.value.unshift(c);          // le plus récent en haut, sans recharger la page
+  nouveauCommentaire.value = '';
+});
+
+function editer(c) {
+  erreur.value = null;
+  enEdition.value = c.id;
+  texteEdition.value = c.texte;
+}
+
+const enregistrerEdition = (c) => essayer(async () => {
+  Object.assign(c, await modifierCommentaire(c.id, texteEdition.value)); // remplace par la version de l'API
+  enEdition.value = null;
+});
+
+const effacer = (c) => essayer(async () => {
+  await supprimerCommentaire(c.id);
+  commentaires.value = commentaires.value.filter((x) => x.id !== c.id);
 });
 </script>
 
@@ -95,7 +125,8 @@ const supprimer = () => essayer(async () => {
           <button class="btn" :class="{ secondaire: !recette.favori }" :aria-pressed="recette.favori" @click="basculerFavori">
             {{ recette.favori ? t('recette.enregistree') : t('recette.enregistrer') }}
           </button>
-          <button class="btn secondaire" @click="maVersion">{{ t('recette.maMethode') }}</button>
+          <!-- Sa propre version d'une recette d'un autre : sur la sienne, l'auteur a déjà « Modifier » -->
+          <button v-if="!recette.est_auteur" class="btn secondaire" @click="maVersion">{{ t('recette.maMethode') }}</button>
           <!-- Seul l'auteur voit ces boutons (et l'API refuse les autres avec 403) -->
           <template v-if="recette.est_auteur">
             <RouterLink :to="`/recettes/${recette.id}/modifier`" class="btn secondaire">{{ t('recette.modifier') }}</RouterLink>
@@ -127,6 +158,37 @@ const supprimer = () => essayer(async () => {
           <p class="instructions">{{ recette.instructions }}</p>
         </div>
       </div>
+
+      <!-- Commentaires : tout le monde les lit, un membre peut en écrire -->
+      <h2>{{ t('recette.commentaires', { n: commentaires.length }) }}</h2>
+      <form v-if="session.utilisateur" class="carte nouveau" @submit.prevent="ajouterCommentaire">
+        <label for="commentaire">{{ t('recette.votreCommentaire') }}</label>
+        <textarea id="commentaire" v-model="nouveauCommentaire" maxlength="1000"></textarea>
+        <p v-if="erreur?.champs.texte && enEdition === null" class="erreur-champ">{{ erreur.champs.texte }}</p>
+        <button class="btn">{{ t('recette.publier') }}</button>
+      </form>
+      <p v-if="commentaires.length === 0" class="vide">{{ t('recette.aucunCommentaire') }}</p>
+
+      <div v-for="c in commentaires" :key="c.id" class="carte commentaire">
+        <strong>{{ c.auteur_nom }}</strong>
+        <small>{{ c.cree_le.slice(0, 16) }}{{ c.modifie_le ? ' ' + t('recette.modifie') : '' }}</small>
+        <template v-if="enEdition === c.id">
+          <textarea v-model="texteEdition" maxlength="1000" :aria-label="t('recette.modifier')"></textarea>
+          <p v-if="erreur?.champs.texte" class="erreur-champ">{{ erreur.champs.texte }}</p>
+          <div class="petites-actions">
+            <button class="btn petit" @click="enregistrerEdition(c)">{{ t('recette.enregistrerBtn') }}</button>
+            <button class="btn petit secondaire" @click="enEdition = null">{{ t('recette.annuler') }}</button>
+          </div>
+        </template>
+        <template v-else>
+          <p>{{ c.texte }}</p>
+          <!-- Seule l'autrice ou l'auteur voit ces boutons (et l'API refuse les autres avec 403) -->
+          <div v-if="session.utilisateur?.id === c.utilisateur_id" class="petites-actions">
+            <button class="btn petit secondaire" @click="editer(c)">{{ t('recette.modifier') }}</button>
+            <button class="btn petit danger" @click="effacer(c)">{{ t('recette.supprimer') }}</button>
+          </div>
+        </template>
+      </div>
     </article>
   </section>
 </template>
@@ -137,5 +199,10 @@ const supprimer = () => essayer(async () => {
 .medias img, .medias video { width: 100%; border-radius: var(--rayon); max-height: 320px; object-fit: cover; background: #000; }
 .contenu { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; margin-bottom: 24px; }
 .instructions { white-space: pre-line; } /* garde les retours à la ligne des étapes */
+.nouveau, .commentaire { margin-bottom: 12px; }
+.commentaire small { margin-left: 8px; color: var(--gris); }
+.commentaire p { margin: 6px 0; white-space: pre-line; }
+.commentaire textarea { margin: 8px 0; min-height: 80px; }
+.petites-actions { display: flex; gap: 8px; }
 @media (max-width: 760px) { .contenu { grid-template-columns: minmax(0, 1fr); } }
 </style>
