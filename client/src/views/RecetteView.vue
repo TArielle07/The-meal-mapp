@@ -52,15 +52,16 @@ const basculerFavori = () => essayer(async () => {
 });
 
 // « Ajouter ma méthode » : l'API crée une copie PRIVÉE, puis on l'ouvre
+// « Ajouter ma méthode » : l'API crée une copie PRIVÉE, puis on la modifie
 const maVersion = () => essayer(async () => {
   const copie = await creerVersion(recette.value.id);
-  router.push(`/recettes/${copie.id}`);
+  router.push(`/recettes/${copie.id}/modifier`);
 });
 
 const supprimer = () => essayer(async () => {
   if (!confirm(t('recette.confirmer'))) return;
   await supprimerRecette(recette.value.id);
-  router.push('/recettes');
+  router.push('/profil');
 });
 </script>
 

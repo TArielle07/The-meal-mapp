@@ -1,12 +1,42 @@
 // PARTIE B — Routes des recettes : /api/recettes
 import { Router } from 'express';
+import multer from 'multer';
+import path from 'node:path';
+import crypto from 'node:crypto';
 import { authentifier, authentifierOptionnel } from '../middleware/authentifier.js';
 import { idUrl } from '../utils/validation.js';
 import { methodeNonPermise } from '../utils/methodeNonPermise.js';
 import * as recettes from '../services/recettesService.js';
+import ErreurHttp from '../utils/ErreurHttp.js';
+import { DOSSIER_UPLOADS } from '../config.js';
 
 const router = Router();
 const idRecette = (req) => idUrl(req.params.id, 'Recette introuvable.');
+
+// ---------- Téléversement des médias avec multer ----------
+const TYPES_PERMIS = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm'];
+const televerser = multer({
+  storage: multer.diskStorage({
+    destination: DOSSIER_UPLOADS,
+    // Nom unique et sûr : on ne garde jamais le nom choisi par l'utilisateur
+    filename: (req, fichier, cb) => {
+      const extension = path.extname(fichier.originalname).toLowerCase();
+      cb(null, `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${extension}`);
+    }
+  }),
+  limits: { fileSize: 20 * 1024 * 1024 },   // 20 Mo
+  fileFilter: (req, fichier, cb) => {
+    if (TYPES_PERMIS.includes(fichier.mimetype)) cb(null, true);
+    else cb(new ErreurHttp(422, 'Certaines données sont invalides.',
+      { fichier: 'Formats acceptés : JPG, PNG, WebP, GIF, MP4, WebM.' }));
+  }
+});
+
+// Vérifie que l'utilisateur est l'auteur AVANT d'écrire le fichier sur le disque
+async function exigerAuteur(req, res, next) {
+  await recettes.chargerRecetteAuteur(idRecette(req), req.utilisateur.id);
+  next();
+}
 
 // ---------- /api/recettes ----------
 router.route('/')
@@ -57,7 +87,7 @@ router.route('/:id/favori')
   })
   .all(methodeNonPermise('PUT, DELETE'));
 
-  // ---------- Commentaires d'une recette ----------
+// ---------- Commentaires d'une recette ----------
 router.route('/:id/commentaires')
   // GET /api/recettes/:id/commentaires (public)
   .get(authentifierOptionnel, async (req, res) => {
@@ -69,7 +99,6 @@ router.route('/:id/commentaires')
     res.status(201).location(`/api/commentaires/${commentaire.id}`).json(commentaire);
   })
   .all(methodeNonPermise('GET, POST'));
-
 
 // ---------- Médias d'une recette ----------
 // POST /api/recettes/:id/medias (formulaire multipart, champ « fichier ») → 201
