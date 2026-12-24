@@ -26,7 +26,6 @@ app.use('/api/plats', routesPlats);
 app.use('/api/ingredients', routesIngredients); 
 app.use('/api/listes', routesListes); 
 app.use('/api/depenses', routesDepenses);
-app.use('/api/recettes', routesRecettes);
 app.use('/api/commentaires', routesCommentaires);
 app.use('/api/medias', routesMedias);
 app.use('/api/moi', routesMoi);

@@ -73,6 +73,7 @@ Alex a déjà 3 semaines finalisées (pour voir les dépenses) et une version pr
 8. B8 Aimer une recette et l'enregistrer dans mon profil
 9. B9 Commenter une recette (modifier / supprimer : auteur du commentaire seulement)
 10. B10 Créer ma version d'une recette : copie modifiable, privée ou publique, avec images et vidéos (modifier / supprimer : auteur seulement)
+11. B11 créer une toute nouvelle recette
  
 ## Routes de l'API
  
