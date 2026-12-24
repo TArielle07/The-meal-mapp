@@ -21,8 +21,7 @@ L'énoncé permet l'utilisation d'outils d'IA à condition de la déclarer. Ce f
 | GitHub Copilot | Correction de code dans VS Code, surtout dans les composants Vue | Arielle |
 | Gemini (Google) | Finition du logo : à partir de mon dessin fait sur Canva, Gemini a unifié le logo (traits fins réguliers, style cohérent) | Arielle |
  
-**Image externe :** la photo de figues de l'accueil vient de **Pinterest** (publication de @designed_by_darya). Elle n'a pas été créée par nous et n'est utilisée que dans le cadre de ce travail scolaire.
- 
+La photo de figues de l'accueil vient d'Unsplash (photo de Tetiana Padurets), utilisée selon la licence Unsplash, qui permet un usage gratuit. Elle a été recadrée et compressée pour le site.
 ---
  
 ## Comment nous avons travaillé

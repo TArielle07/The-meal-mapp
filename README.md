@@ -47,7 +47,7 @@ npm install
 npm run dev                 # http://localhost:5173
 ```
  
-**Images** : les logos (`logo-entete.png`, `logo-creme.png`, `icone-creme.png`) et la photo de l'accueil (`hero-figues.jpg`) sont dans `client/public/`. La photo de figues provient de Pinterest (@designed_by_darya) et n'est utilisée que dans le cadre de ce travail scolaire (voir DECLARATION.md).
+**Images** : les logos (`logo-entete.png`, `logo-creme.png`, `icone-creme.png`) et la photo de l'accueil (`hero-figues.jpg`) sont dans `client/public/`.La photo de figues de l'accueil vient d'Unsplash (photo de Tetiana Padurets), utilisée selon la licence Unsplash, qui permet un usage gratuit. Elle a été recadrée et compressée pour le site.
  
 ## Comptes de démonstration
  
