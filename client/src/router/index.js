@@ -16,13 +16,13 @@ const routes = [
 
     // ---------- PARTIE B : recettes (lecture publique, écriture connectée) ----------
     
-    { path: '/recettes', name: 'recettes', component: () => import('../views/IntrouvableView.vue') },
+
     { path: '/recettes', name: 'recettes', component: () => import('../views/RecettesView.vue') },
     { path: '/recettes/nouvelle', name: 'nouvelle-recette', component: () => import('../views/RecetteFormView.vue'), meta: {connexion: true } },
     { path: '/recettes/:id(\\d+)', name: 'recette', component: () => import('../views/RecetteView.vue'), props: true },
     { path: '/recettes/:id(\\d+)/modifier', name: 'modifier-recette', component: () => import('../views/RecetteFormView.vue'), props: true, meta: { connexion: true } },
     { path: '/profil', name: 'profil', component: () => import('../views/ProfilView.vue'), meta: { connexion: true } },
-    
+
     // ---------- Toute autre adresse ----------
     { path: '/:cheminInconnu(.*)*', name: 'introuvable', component: () => import('../views/IntrouvableView.vue') }
 ];

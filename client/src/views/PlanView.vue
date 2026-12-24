@@ -1,5 +1,5 @@
 <script setup>
-// PARTIE A — Planifier la semaine : plats + budget + nombre de personnes → POST /api/listes
+// PARTIE A - Planifier la semaine : plats + budget + nombre de personnes → POST /api/listes
 import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { getPlats, creerListe, lireErreur } from '../api.js';
@@ -27,6 +27,7 @@ onMounted(async () => {
 });
 
 //Les catégories pour le filtre et les plats filtrées
+const categories = computed(() => [...new Set(plats.value.map((p) => p.categorie))].sort()); // ← AJOUT
 const platsAffiches = computed(() =>
     categorie.value ? plats.value.filter((p) => p.categorie === categorie.value) : plats.value);
 
@@ -91,10 +92,10 @@ async function generer() {
 
         <div class="filtres">
             <button type="button" class="btn petit" :class="{ secondaire: categorie !== '' }" @click="categorie = ''">{{ t('plan.tous') }}</button>
+            <!-- ← AJOUT : un bouton par catégorie -->
             <button v-for="c in categories" :key="c" type="button" class="btn petit"
-                :class="{ secondaire: categorie !== c }" @click="categorie = c">{{ c }}</button>
+                    :class="{ secondaire: categorie !== c }" @click="categorie = c">{{ c }}</button>
         </div>
-
         <div class="grille">
             <CartePlat v-for="p in platsAffiches" :key="p.id" :plat="p" selectionnable
                         :choisi="choisis.includes(p.id)" @basculer="basculer" />
