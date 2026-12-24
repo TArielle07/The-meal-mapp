@@ -88,7 +88,7 @@ CREATE TABLE liste_articles (
 -- ---------------------------------------------------------------------
 CREATE TABLE recettes (
  id INT AUTO_INCREMENT PRIMARY KEY,
- plat_id INT NOT NULL,
+ plat_id INT NULL,
  auteur_id INT NULL, -- NULL = recette officielle du site
  parent_id INT NULL, -- la recette d'origine si c'est une version
  titre VARCHAR(150) NOT NULL,

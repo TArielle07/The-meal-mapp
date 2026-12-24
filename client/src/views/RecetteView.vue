@@ -101,9 +101,11 @@ const effacer = (c) => essayer(async () => {
     <RouterLink v-if="!recette && !chargement" to="/recettes">{{ t('recette.toutes') }}</RouterLink>
 
     <article v-if="recette" class="recette">
-      <RouterLink :to="{ name: 'recettes', query: { plat: recette.plat_id } }">
+      <!-- Retour aux recettes du même plat, ou à toutes les recettes pour une recette libre -->
+      <RouterLink v-if="recette.plat_id" :to="{ name: 'recettes', query: { plat: recette.plat_id } }">
         {{ t('recette.retourPlat', { plat: recette.plat_nom }) }}
       </RouterLink>
+      <RouterLink v-else to="/recettes">{{ t('recette.toutes') }}</RouterLink>
       <h1>{{ recette.titre }}</h1>
       <p class="sous-titre">
         {{ recette.auteur_nom ? t('recette.par', { auteur: recette.auteur_nom }) : t('recette.recetteOfficielle') }}

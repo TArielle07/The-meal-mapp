@@ -17,7 +17,7 @@ const SELECT_RECETTE = `
          (SELECT m.fichier FROM recette_medias m WHERE m.recette_id = r.id AND m.type = 'image'
           ORDER BY m.id LIMIT 1) AS image
   FROM recettes r
-  JOIN plats p ON p.id = r.plat_id
+  LEFT JOIN plats p ON p.id = r.plat_id          -- LEFT : garde les recettes libres (sans plat)
   LEFT JOIN utilisateurs u ON u.id = r.auteur_id`;
 
 // Une recette est visible si elle est publique, OU si c'est la mienne
@@ -60,8 +60,10 @@ function validerRecette(corps, { avecPlat }) {
     temps_minutes: entier(erreurs, 'temps_minutes', corps.temps_minutes, { min: 1, max: 1440 }),
     visibilite: choix(erreurs, 'visibilite', corps.visibilite, ['publique', 'privee'])
   };
-    if (avecPlat) {
-    if (corps.plat_id === undefined || corps.plat_id === null || corps.plat_id === '') erreurs.plat_id = 'Choisissez un plat.';
+  if (avecPlat) {
+    // null = recette libre (aucun plat) ; rien ou '' = l'utilisateur n'a rien choisi
+    if (corps.plat_id === null) donnees.plat_id = null;
+    else if (corps.plat_id === undefined || corps.plat_id === '') erreurs.plat_id = 'Choisissez un plat ou « Recette libre ».';
     else donnees.plat_id = entier(erreurs, 'plat_id', corps.plat_id);
   }
 
@@ -85,7 +87,9 @@ export async function listerRecettes(filtres, utilisateurId) {
   let sql = `${SELECT_RECETTE} WHERE ${VISIBLE}`;
   const params = [utilisateurId ?? 0];
 
-  if (filtres.plat !== undefined) {
+  if (filtres.plat === 'libre') {
+    sql += ' AND r.plat_id IS NULL';                     // ?plat=libre → les recettes libres
+  } else if (filtres.plat !== undefined) {
     const platId = entier(erreurs, 'plat', filtres.plat);
     sql += ' AND r.plat_id = ?';
     params.push(platId);
@@ -171,7 +175,9 @@ export async function creerRecette(utilisateurId, corps) {
     };
   } else {
     donnees = validerRecette(corps, { avecPlat: true });
-    const [plats] = await pool.execute('SELECT id FROM plats WHERE id = ?', [donnees.plat_id]);
+    const [plats] = donnees.plat_id === null
+      ? [[{ id: null }]]                                   // recette libre : rien à vérifier
+      : await pool.execute('SELECT id FROM plats WHERE id = ?', [donnees.plat_id]);
     if (plats.length === 0) {
       throw new ErreurHttp(422, 'Certaines données sont invalides.', { plat_id: 'Ce plat n’existe pas.' });
     }
@@ -345,7 +351,6 @@ export async function supprimerCommentaire(id, utilisateurId) {
   await chargerCommentaireAuteur(id, utilisateurId);
   await pool.execute('DELETE FROM commentaires WHERE id = ?', [id]);
 }
-
 
 // ---------- Médias (images et vidéos) ----------
 // fichier : l'objet fourni par multer (req.file). L'auteur a déjà été vérifié AVANT le téléversement.

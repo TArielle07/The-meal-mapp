@@ -9,13 +9,15 @@ defineProps({ recette: { type: Object, required: true } });
 <template>
   <RouterLink :to="`/recettes/${recette.id}`" class="carte recette">
     <img v-if="recette.image" :src="`/uploads/${recette.image}`" :alt="recette.titre">
-    <div v-else class="vignette">{{ recette.plat_nom.charAt(0) }}</div>
+    <!-- Une recette libre n'a pas de plat : la lettre vient alors du titre -->
+    <div v-else class="vignette">{{ (recette.plat_nom ?? recette.titre).charAt(0) }}</div>
     <div class="infos">
-      <!-- Étiquette : Privée, Version de <auteur>, ou Officielle (pas d'auteur) -->
+      <!-- Étiquette : Privée, Version de <auteur> (copie d'une autre recette), Par <auteur> (recette originale), ou Officielle -->
       <span class="etiquette" :class="{ privee: recette.visibilite === 'privee' }">
-        {{ recette.visibilite === 'privee'
-          ? t('recette.privee')
-          : recette.auteur_nom ? t('recette.versionDe', { auteur: recette.auteur_nom }) : t('recette.officielle') }}
+        {{ recette.visibilite === 'privee' ? t('recette.privee')
+          : recette.parent_id ? t('recette.versionDe', { auteur: recette.auteur_nom })
+          : recette.auteur_nom ? t('recette.par', { auteur: recette.auteur_nom })
+          : t('recette.officielle') }}
       </span>
       <h3>{{ recette.titre }}</h3>
       <p>{{ recette.description }}</p>

@@ -16,7 +16,8 @@ const modeModification = computed(() => props.id !== null);
 
 const plats = ref([]);
 const form = ref({
-  plat_id: route.query.plat ? Number(route.query.plat) : '',
+  // ?plat=libre → recette libre (null) ; ?plat=2 → ce plat ; sinon rien de choisi ('')
+  plat_id: route.query.plat === 'libre' ? null : route.query.plat ? Number(route.query.plat) : '',
   titre: '', description: '', instructions: '', portions: 4, temps_minutes: 30, visibilite: 'privee'
 });
 const ingredients = ref(['']);         // une ligne de texte par ingrédient
@@ -116,6 +117,7 @@ async function retirerMedia(m) {
         <label for="plat">{{ t('form.plat') }}</label>
         <select id="plat" v-model="form.plat_id">
           <option value="" disabled>{{ t('form.choisirPlat') }}</option>
+          <option :value="null">{{ t('form.libre') }}</option>
           <option v-for="p in plats" :key="p.id" :value="p.id">{{ p.nom }}</option>
         </select>
         <p v-if="erreur?.champs.plat_id" class="erreur-champ">{{ erreur.champs.plat_id }}</p>

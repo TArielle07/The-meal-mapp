@@ -69,6 +69,7 @@ function chercher() {
         <label for="plat">{{ t('recettes.plat') }}</label>
         <select id="plat" :value="route.query.plat ?? ''" @change="filtrerPlat">
           <option value="">{{ t('recettes.tousPlats') }}</option>
+          <option value="libre">{{ t('recettes.libres') }}</option>
           <option v-for="p in plats" :key="p.id" :value="String(p.id)">{{ p.nom }}</option>
         </select>
       </div>
